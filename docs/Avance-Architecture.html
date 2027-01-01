@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Avance Physiotherapy — Architecture Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 10.5pt;
+    line-height: 1.45;
+    color: #1a1228;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  h1 {
+    font-size: 22pt;
+    letter-spacing: -0.03em;
+    margin: 0 0 6px;
+    color: #0c0618;
+  }
+  h2 {
+    font-size: 14pt;
+    margin: 28px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 2px solid #6b2fb5;
+    color: #0c0618;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 11.5pt;
+    margin: 18px 0 6px;
+    color: #4a1f7a;
+    page-break-after: avoid;
+  }
+  h4 {
+    font-size: 10.5pt;
+    margin: 12px 0 4px;
+    color: #333;
+  }
+  p { margin: 0 0 8px; }
+  .meta { color: #655978; font-size: 9.5pt; margin-bottom: 18px; }
+  .badge {
+    display: inline-block;
+    background: #efe8f9;
+    color: #6b2fb5;
+    font-size: 8.5pt;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-right: 4px;
+  }
+  pre, .mono {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 8.5pt;
+  }
+  pre {
+    background: #f4f0fa;
+    border: 1px solid #e0d5f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    page-break-inside: avoid;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 14px;
+    font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  th, td {
+    border: 1px solid #ddd5e8;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: #efe8f9;
+    color: #0c0618;
+    font-weight: 600;
+  }
+  tr:nth-child(even) td { background: #faf8fc; }
+  ul, ol { margin: 4px 0 10px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  .toc a { color: #6b2fb5; text-decoration: none; }
+  .toc li { margin-bottom: 4px; }
+  .note {
+    background: #fff8e8;
+    border-left: 3px solid #b45309;
+    padding: 8px 10px;
+    margin: 10px 0;
+    font-size: 9.5pt;
+  }
+  .tip {
+    background: #eefbf7;
+    border-left: 3px solid #2d6a4f;
+    padding: 8px 10px;
+    margin: 10px 0;
+    font-size: 9.5pt;
+  }
+  .cover {
+    text-align: left;
+    padding: 8px 0 20px;
+    border-bottom: 3px solid #6b2fb5;
+    margin-bottom: 20px;
+  }
+  .cover .sub {
+    font-size: 12pt;
+    color: #655978;
+    margin-top: 4px;
+  }
+  code {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 8.8pt;
+    background: #efe8f9;
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+  .page-break { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>Avance Physiotherapy</h1>
+  <p class="sub">Full Architecture &amp; Developer Guide</p>
+  <p class="meta">
+    <span class="badge">Next.js 16</span>
+    <span class="badge">React 19</span>
+    <span class="badge">Supabase</span>
+    <span class="badge">Vercel</span>
+    <span class="badge">Resend</span>
+  </p>
+  <p class="meta">Document generated for handoff — maintain and extend this codebase confidently.</p>
+</div>
+
+<h2>Table of contents</h2>
+<ol class="toc">
+  <li>Stack &amp; big picture</li>
+  <li>Repository layout</li>
+  <li>App Router: public site, portals, APIs</li>
+  <li>Auth, roles &amp; middleware</li>
+  <li>Data layer (tables, RLS, clients)</li>
+  <li>Libraries &amp; domain logic</li>
+  <li>Component map</li>
+  <li>Environment variables</li>
+  <li>Deploy, migrations &amp; smoke tests</li>
+  <li>How to extend (recipes)</li>
+  <li>Operational notes</li>
+</ol>
+
+<!-- ========== 1 ========== -->
+<h2>1. Stack &amp; big picture</h2>
+
+<p><strong>Product:</strong> Clinic website + online booking + role-based portals (admin, staff, doctor, patient) for Avance Physiotherapy (Bengaluru).</p>
+
+<table>
+  <tr><th>Layer</th><th>Choice</th><th>Notes</th></tr>
+  <tr><td>Framework</td><td>Next.js 16.5 App Router</td><td><code>src/</code> layout; path alias <code>@/*</code> → <code>src/*</code></td></tr>
+  <tr><td>UI</td><td>React 19 + Tailwind CSS 4</td><td>Design tokens in <code>globals.css</code></td></tr>
+  <tr><td>Auth / DB / Storage</td><td>Supabase</td><td>Auth sessions, Postgres + RLS, storage buckets</td></tr>
+  <tr><td>Email</td><td>Resend</td><td>Booking, reminders, password reset</td></tr>
+  <tr><td>WhatsApp</td><td><code>wa.me</code> deep links</td><td>No WhatsApp Cloud API yet (manual/open chat)</td></tr>
+  <tr><td>Reviews</td><td>Google Places API (New)</td><td>Optional; seed fallback if no key</td></tr>
+  <tr><td>Payments</td><td>Razorpay (optional)</td><td>Keys in env; create-order API</td></tr>
+  <tr><td>Host</td><td>Vercel</td><td><code>npx vercel --prod</code></td></tr>
+  <tr><td>Reminders cron</td><td>GitHub Actions</td><td>Hourly → <code>GET /api/reminders</code></td></tr>
+</table>
+
+<h3>Request flow</h3>
+<pre>Browser
+  ├─ Public site   (site)/*          → SiteShell (Header, Footer, MobileHudDock)
+  ├─ Portals       /admin|/staff|/doctor|/patient
+  │                  ↑ middleware (role) + layout requirePortalAccess
+  └─ API           /api/*            → requireApiRoles + service-role DB writes
+         │
+         ▼
+   Supabase Auth + Postgres (RLS) + Storage
+         │
+         ├─ Resend (transactional email)
+         ├─ wa.me (WhatsApp message links)
+         └─ Google Places (reviews, optional)</pre>
+
+<div class="tip">
+  <strong>Demo mode:</strong> Without Supabase env, marketing pages still render from seed data in <code>lib/clinic.ts</code>. Portals can use localStorage demo data if <code>NEXT_PUBLIC_ENABLE_DEMO_PORTALS=true</code>. Keep that <strong>false</strong> in production.
+</div>
+
+<!-- ========== 2 ========== -->
+<div class="page-break"></div>
+<h2>2. Repository layout</h2>
+
+<table>
+  <tr><th>Path</th><th>Purpose</th></tr>
+  <tr><td><code>src/app/</code></td><td>Routes, layouts, API handlers, <code>globals.css</code>, sitemap/robots</td></tr>
+  <tr><td><code>src/app/(site)/</code></td><td>Public marketing pages (group name not in URL)</td></tr>
+  <tr><td><code>src/app/admin|staff|doctor|patient/</code></td><td>Role portals</td></tr>
+  <tr><td><code>src/app/api/</code></td><td>HTTP API routes</td></tr>
+  <tr><td><code>src/app/auth/callback/</code></td><td>OAuth / magic-link / password-reset callback</td></tr>
+  <tr><td><code>src/components/</code></td><td>UI by domain (home, booking, portals, ui…)</td></tr>
+  <tr><td><code>src/lib/</code></td><td>Business logic, clinic config, email, catalog</td></tr>
+  <tr><td><code>src/lib/supabase/</code></td><td>Browser, cookie-server, and service-role clients</td></tr>
+  <tr><td><code>src/types/database.ts</code></td><td>Hand-written TypeScript types</td></tr>
+  <tr><td><code>src/middleware.ts</code></td><td>Portal auth + role gating only</td></tr>
+  <tr><td><code>supabase/migrations/</code></td><td>SQL schema + RLS (<code>001</code>–<code>005</code>)</td></tr>
+  <tr><td><code>public/</code></td><td>Static assets (favicon, brand)</td></tr>
+  <tr><td><code>.github/workflows/</code></td><td>Reminders cron</td></tr>
+  <tr><td><code>.env.example</code></td><td>Env contract</td></tr>
+  <tr><td><code>DEPLOY.md</code></td><td>Vercel + Auth + smoke checklist</td></tr>
+  <tr><td><code>next.config.ts</code></td><td>Headers, images, Turbopack, cacheComponents</td></tr>
+  <tr><td><code>AGENTS.md</code></td><td>Next.js agent notes for this version</td></tr>
+</table>
+
+<p><strong>Scripts:</strong> <code>npm run dev</code> · <code>npm run build</code> · <code>npm start</code> · <code>npm run lint</code></p>
+
+<!-- ========== 3 ========== -->
+<h2>3. App Router: public site, portals, APIs</h2>
+
+<h3>3.1 Public site — <code>src/app/(site)/</code></h3>
+<p>Wrapped by <code>(site)/layout.tsx</code> → <code>SiteShell</code>.</p>
+<table>
+  <tr><th>URL</th><th>File</th><th>Notes</th></tr>
+  <tr><td><code>/</code></td><td><code>(site)/page.tsx</code></td><td>Hero + sections; scroll Reveal</td></tr>
+  <tr><td><code>/about</code></td><td><code>about/page.tsx</code></td><td></td></tr>
+  <tr><td><code>/book</code></td><td><code>book/page.tsx</code></td><td>BookingWizard</td></tr>
+  <tr><td><code>/contact</code></td><td><code>contact/page.tsx</code></td><td></td></tr>
+  <tr><td><code>/doctors</code></td><td><code>doctors/page.tsx</code></td><td>Directory</td></tr>
+  <tr><td><code>/services</code></td><td><code>services/page.tsx</code></td><td>Service list</td></tr>
+  <tr><td><code>/login</code></td><td><code>login/page.tsx</code></td><td>LoginForm</td></tr>
+  <tr><td><code>/login/update-password</code></td><td><code>login/update-password/page.tsx</code></td><td>After reset email</td></tr>
+</table>
+
+<p>Also at app root: <code>layout.tsx</code>, <code>error.tsx</code>, <code>not-found.tsx</code>, <code>robots.ts</code>, <code>sitemap.ts</code>.</p>
+
+<h3>3.2 Auth callback</h3>
+<p><code>/auth/callback</code> → <code>src/app/auth/callback/route.ts</code> exchanges <code>?code=</code> for a session and redirects to <code>next</code>.</p>
+
+<h3>3.3 Portals</h3>
+
+<h4>Admin — <code>src/app/admin/</code> (admin only)</h4>
+<ul>
+  <li><code>/admin</code> — overview</li>
+  <li><code>/admin/history</code></li>
+  <li><code>/admin/doctors</code></li>
+  <li><code>/admin/services</code></li>
+  <li><code>/admin/packages</code></li>
+  <li><code>/admin/analytics</code></li>
+</ul>
+
+<h4>Staff — <code>src/app/staff/</code> (admin + staff)</h4>
+<ul>
+  <li><code>/staff</code> — appointments board</li>
+  <li><code>/staff/history</code></li>
+  <li><code>/staff/forms</code></li>
+  <li><code>/staff/exercises</code></li>
+  <li><code>/staff/waitlist</code></li>
+  <li><code>/staff/reminders</code></li>
+</ul>
+
+<h4>Doctor — <code>src/app/doctor/</code> (admin + doctor)</h4>
+<ul>
+  <li><code>/doctor</code> — schedule</li>
+  <li><code>/doctor/forms</code></li>
+  <li><code>/doctor/plans</code></li>
+  <li><code>/doctor/exercises</code></li>
+  <li><code>/doctor/photos</code></li>
+  <li><code>/doctor/notes</code> — clinical visit notes / reviews</li>
+</ul>
+
+<h4>Patient — <code>src/app/patient/</code> (patient only)</h4>
+<ul>
+  <li><code>/patient</code></li>
+  <li><code>/patient/forms</code> · <code>/plan</code> · <code>/exercises</code> · <code>/photos</code></li>
+  <li><code>/patient/packages</code> · <code>/waitlist</code> · <code>/history</code></li>
+</ul>
+
+<h3>3.4 API routes — <code>src/app/api/</code></h3>
+<table>
+  <tr><th>Route</th><th>Methods</th><th>Purpose</th></tr>
+  <tr><td><code>/api/health</code></td><td>GET</td><td>Health + Supabase check</td></tr>
+  <tr><td><code>/api/catalog</code></td><td>GET</td><td>Doctors + services</td></tr>
+  <tr><td><code>/api/book</code></td><td>POST</td><td>Create appointment + emails</td></tr>
+  <tr><td><code>/api/appointments</code></td><td>GET</td><td>List appointments</td></tr>
+  <tr><td><code>/api/appointments/availability</code></td><td>GET</td><td>Open slots</td></tr>
+  <tr><td><code>/api/appointments/[id]</code></td><td>PATCH</td><td>Update status / details</td></tr>
+  <tr><td><code>/api/doctors</code></td><td>GET, POST</td><td>List / create doctors</td></tr>
+  <tr><td><code>/api/doctors/[id]</code></td><td>PATCH</td><td>Update doctor (incl. photo URL)</td></tr>
+  <tr><td><code>/api/doctors/[id]/photo</code></td><td>POST</td><td>Upload photo to Storage</td></tr>
+  <tr><td><code>/api/visit-notes</code></td><td>GET, POST</td><td>Clinical notes for patients</td></tr>
+  <tr><td><code>/api/reminders</code></td><td>GET</td><td>Cron worker (<code>CRON_SECRET</code>)</td></tr>
+  <tr><td><code>/api/reminders/queue</code></td><td>GET, POST</td><td>Queue management</td></tr>
+  <tr><td><code>/api/payments/create-order</code></td><td>POST</td><td>Razorpay order</td></tr>
+  <tr><td><code>/api/auth/check-signup</code></td><td>POST</td><td>Signup validation</td></tr>
+  <tr><td><code>/api/auth/ensure-profile</code></td><td>POST</td><td>Ensure profiles row</td></tr>
+  <tr><td><code>/api/auth/resolve-login</code></td><td>POST</td><td>Login resolution helpers</td></tr>
+  <tr><td><code>/api/auth/reset-password</code></td><td>POST</td><td>Resend password-reset email</td></tr>
+</table>
+
+<!-- ========== 4 ========== -->
+<div class="page-break"></div>
+<h2>4. Auth, roles &amp; middleware</h2>
+
+<h3>4.1 Roles</h3>
+<p>Defined as <code>UserRole</code> in <code>src/types/database.ts</code>: <code>admin</code> | <code>staff</code> | <code>doctor</code> | <code>patient</code>.</p>
+<p>Stored on <code>profiles.role</code>. New signups default to <strong>patient</strong> (DB trigger in migration <code>002</code>). Promote clinic users manually in Supabase Table Editor.</p>
+
+<h3>4.2 Access matrix — <code>src/lib/auth.ts</code></h3>
+<table>
+  <tr><th>Path prefix</th><th>Allowed roles</th><th>Home after login</th></tr>
+  <tr><td><code>/admin</code></td><td>admin</td><td><code>/admin</code></td></tr>
+  <tr><td><code>/staff</code></td><td>admin, staff</td><td><code>/staff</code></td></tr>
+  <tr><td><code>/doctor</code></td><td>admin, doctor</td><td><code>/doctor</code></td></tr>
+  <tr><td><code>/patient</code></td><td>patient only</td><td><code>/patient</code></td></tr>
+</table>
+
+<h3>4.3 Middleware — <code>src/middleware.ts</code></h3>
+<ul>
+  <li>Matcher: only <code>/admin|staff|doctor|patient/:path*</code></li>
+  <li>Public site and <code>/api/*</code> are <strong>not</strong> authenticated by middleware (APIs enforce their own roles)</li>
+  <li>If Supabase env missing → allow through (demo)</li>
+  <li>Else: refresh session via <code>@supabase/ssr</code>, require user, load role, redirect to <code>/login?next=…</code> or wrong-role home</li>
+</ul>
+
+<h3>4.4 Server layout guards — <code>src/lib/auth-server.ts</code></h3>
+<p>Each portal <code>layout.tsx</code> calls <code>requirePortalAccess</code>. <code>getSessionRole()</code> uses the cookie client; may fall back to service-role if RLS blocks a profile read. APIs use <code>requireApiRoles([...])</code>.</p>
+
+<h3>4.5 Password reset</h3>
+<p>Sent via Resend (<code>/api/auth/reset-password</code>), not Supabase’s built-in mailer. User lands on <code>/auth/callback</code> then <code>/login/update-password</code>.</p>
+
+<!-- ========== 5 ========== -->
+<h2>5. Data layer</h2>
+
+<h3>5.1 Tables (migrations + types)</h3>
+<table>
+  <tr><th>Table</th><th>Purpose</th></tr>
+  <tr><td><code>profiles</code></td><td><code>id</code> → <code>auth.users</code>; role, name, phone (unique digits in <code>003</code>)</td></tr>
+  <tr><td><code>doctors</code></td><td>Catalog; optional <code>profile_id</code>; <code>photo_url</code></td></tr>
+  <tr><td><code>services</code></td><td>Duration, price INR, active flag</td></tr>
+  <tr><td><code>doctor_availability</code></td><td>Weekday + time windows</td></tr>
+  <tr><td><code>appointments</code></td><td>Patient/doctor/service, status, contact fields</td></tr>
+  <tr><td><code>visit_notes</code></td><td>Clinical reviews (<code>004</code>: patient_id / email / name)</td></tr>
+  <tr><td><code>exercises</code> / <code>exercise_assignments</code></td><td>Library + per-patient assignments</td></tr>
+  <tr><td><code>form_templates</code> / <code>form_submissions</code></td><td>Intake / consent</td></tr>
+  <tr><td><code>treatment_plans</code></td><td>Doctor plans</td></tr>
+  <tr><td><code>progress_photos</code></td><td>Storage paths</td></tr>
+  <tr><td><code>waitlist_entries</code></td><td>Cancel → offer flow</td></tr>
+  <tr><td><code>notification_jobs</code></td><td>Email / WhatsApp-manual reminder queue</td></tr>
+  <tr><td><code>packages</code> / <code>patient_packages</code></td><td>Session packages</td></tr>
+  <tr><td><code>payments</code></td><td>Razorpay-oriented records</td></tr>
+  <tr><td><code>clinic_settings</code></td><td>Singleton <code>id=1</code></td></tr>
+</table>
+
+<p><strong>Enums:</strong> <code>user_role</code>, <code>appointment_status</code>, <code>notification_channel</code>, <code>notification_status</code>.</p>
+<p><strong>Storage:</strong> public bucket <code>doctor-photos</code> (<code>005</code>). Comments/docs also mention private <code>exercises</code> / <code>progress-photos</code> (create in dashboard if used).</p>
+
+<h3>5.2 Migrations order</h3>
+<ol>
+  <li><code>001_initial.sql</code> — schema + RLS + helpers like <code>current_role()</code></li>
+  <li><code>002_auth_profile_trigger.sql</code> — auto-create profile on signup</li>
+  <li><code>003_unique_phone.sql</code> — unique phone digits</li>
+  <li><code>004_visit_notes_reviews.sql</code> — clinical notes enhancements</li>
+  <li><code>005_doctor_photos_storage.sql</code> — storage bucket + policies</li>
+</ol>
+<div class="note">Migrations are <strong>not</strong> auto-applied by the Next app. Run them in the Supabase SQL Editor (or CLI) in order.</div>
+
+<h3>5.3 RLS patterns (summary)</h3>
+<ul>
+  <li>Public SELECT: active doctors, active services, clinic_settings</li>
+  <li>Profiles: own read/update; clinic roles can read others; self-insert</li>
+  <li>Appointments: patient own / clinic SELECT; authenticated INSERT; clinic UPDATE</li>
+  <li>Visit notes / exercises / plans / photos: patient own or clinic; clinic writes</li>
+  <li>Waitlist / doctors / services admin: clinic/admin policies</li>
+  <li>Many privileged writes go through <strong>service-role API</strong> (bypasses RLS intentionally)</li>
+</ul>
+
+<h3>5.4 Supabase clients</h3>
+<table>
+  <tr><th>File</th><th>When to use</th></tr>
+  <tr><td><code>src/lib/supabase/client.ts</code></td><td>Browser components (anon key)</td></tr>
+  <tr><td><code>src/lib/supabase/server.ts</code></td><td>RSC / route handlers with cookies</td></tr>
+  <tr><td><code>src/lib/supabase/admin.ts</code></td><td>Service role; <code>isSupabaseConfigured()</code></td></tr>
+</table>
+<div class="note"><strong>Never</strong> import the service-role client into client components or expose <code>SUPABASE_SERVICE_ROLE_KEY</code> to the browser.</div>
+
+<!-- ========== 6 ========== -->
+<div class="page-break"></div>
+<h2>6. Libraries &amp; domain logic</h2>
+
+<table>
+  <tr><th>File</th><th>Responsibility</th></tr>
+  <tr><td><code>lib/clinic.ts</code></td><td>Brand, contact env overrides, service mode, notices, seed doctors/services</td></tr>
+  <tr><td><code>lib/catalog.ts</code></td><td>Live catalog via admin client; auto-seed if empty; <code>getCachedCatalog</code> (60s cache)</td></tr>
+  <tr><td><code>lib/appointments.ts</code></td><td>Slot generation / conflict helpers</td></tr>
+  <tr><td><code>lib/email.ts</code></td><td>Resend: booking, reminders, reset, waitlist</td></tr>
+  <tr><td><code>lib/whatsapp.ts</code></td><td><code>wa.me</code> URLs + message templates</td></tr>
+  <tr><td><code>lib/google-reviews.ts</code></td><td>Places API + seed fallback</td></tr>
+  <tr><td><code>lib/forms.ts</code> / <code>packages.ts</code></td><td>Forms &amp; package helpers</td></tr>
+  <tr><td><code>lib/demo-data.ts</code> / <code>local-store.ts</code></td><td>Offline demo persistence</td></tr>
+  <tr><td><code>lib/auth.ts</code> / <code>auth-server.ts</code></td><td>Role matrix + session guards</td></tr>
+  <tr><td><code>lib/utils.ts</code></td><td><code>cn</code>, phone digits, <code>siteUrl()</code>, etc.</td></tr>
+</table>
+
+<p><strong>Design / motion:</strong> tokens and utilities in <code>src/app/globals.css</code>. Homepage scroll reveal: <code>components/ui/Reveal.tsx</code> + <code>.scroll-reveal</code> / <code>.scroll-cascade</code>.</p>
+
+<!-- ========== 7 ========== -->
+<h2>7. Component map</h2>
+
+<table>
+  <tr><th>Directory</th><th>Contents</th></tr>
+  <tr><td><code>components/layout/</code></td><td>SiteShell, PortalShell, Header, Footer, PageHero, MobileHudDock</td></tr>
+  <tr><td><code>components/home/</code></td><td>Hero, CarePath, Conditions, ClinicianSpotlight, HomeServices, VisitModes, HomeCta</td></tr>
+  <tr><td><code>components/ui/</code></td><td>Button, Reveal, WhatsAppButton, WhatsAppIcon</td></tr>
+  <tr><td><code>components/brand/</code></td><td>Logo</td></tr>
+  <tr><td><code>components/auth/</code></td><td>LoginForm, UpdatePasswordForm</td></tr>
+  <tr><td><code>components/booking/</code></td><td>BookingWizard</td></tr>
+  <tr><td><code>components/catalog/</code></td><td>DoctorsDirectory, ServicesDirectory</td></tr>
+  <tr><td><code>components/admin/</code></td><td>Overview, DoctorsManager, Analytics</td></tr>
+  <tr><td><code>components/staff/</code></td><td>AppointmentsBoard, PatientHistoryBoard, RemindersBoard</td></tr>
+  <tr><td><code>components/doctor/</code></td><td>DoctorSchedule, DoctorVisitNotes</td></tr>
+  <tr><td><code>components/patient/</code></td><td>PatientOverview, PatientHistory</td></tr>
+  <tr><td><code>components/care/</code></td><td>TreatmentPlanManager, ProgressPhotos</td></tr>
+  <tr><td><code>components/exercises/</code></td><td>ExerciseManager, PatientExerciseList</td></tr>
+  <tr><td><code>components/forms/</code></td><td>PatientForms, FormSubmissionsReview</td></tr>
+  <tr><td><code>components/billing/</code></td><td>PackageManager</td></tr>
+  <tr><td><code>components/waitlist/</code></td><td>WaitlistManager</td></tr>
+  <tr><td><code>components/reviews/</code></td><td>Google reviews UI</td></tr>
+  <tr><td><code>components/notices/</code></td><td>NoticeBanner, NoticeBoard</td></tr>
+</table>
+
+<p><strong>Convention:</strong> Keep routes thin; put interactive UI in <code>components/</code>. Portals share <code>PortalShell</code>; marketing uses <code>SiteShell</code>.</p>
+
+<!-- ========== 8 ========== -->
+<div class="page-break"></div>
+<h2>8. Environment variables</h2>
+
+<p>Source of truth: <code>.env.example</code> and <code>DEPLOY.md</code>. Copy to <code>.env.local</code> for local; set the same in Vercel (Production + Preview).</p>
+
+<h3>8.1 Required for real backend</h3>
+<table>
+  <tr><th>Variable</th><th>Notes</th></tr>
+  <tr><td><code>NEXT_PUBLIC_SUPABASE_URL</code></td><td>Supabase project URL</td></tr>
+  <tr><td><code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code></td><td>Publishable / anon key</td></tr>
+  <tr><td><code>SUPABASE_SERVICE_ROLE_KEY</code></td><td>Secret — server only</td></tr>
+  <tr><td><code>NEXT_PUBLIC_SITE_URL</code></td><td>Canonical URL (sitemap, absolute links)</td></tr>
+  <tr><td><code>RESEND_API_KEY</code></td><td>From Resend dashboard</td></tr>
+  <tr><td><code>RESEND_FROM_EMAIL</code></td><td>Verified domain, or test <code>onboarding@resend.dev</code></td></tr>
+  <tr><td><code>CRON_SECRET</code></td><td>Protects <code>/api/reminders</code></td></tr>
+</table>
+
+<h3>8.2 Clinic public</h3>
+<table>
+  <tr><th>Variable</th><th>Example / notes</th></tr>
+  <tr><td><code>NEXT_PUBLIC_CLINIC_EMAIL</code></td><td>Booking alert inbox</td></tr>
+  <tr><td><code>NEXT_PUBLIC_CLINIC_WHATSAPP</code></td><td>Digits only, e.g. <code>919971337916</code></td></tr>
+  <tr><td><code>NEXT_PUBLIC_CLINIC_PHONE_DISPLAY</code></td><td>Display format</td></tr>
+  <tr><td><code>NEXT_PUBLIC_CLINIC_ADDRESS</code></td><td>Street / locality</td></tr>
+  <tr><td><code>NEXT_PUBLIC_CLINIC_CITY</code></td><td>City + PIN</td></tr>
+</table>
+
+<h3>8.3 Optional</h3>
+<ul>
+  <li><code>GOOGLE_PLACES_API_KEY</code>, <code>GOOGLE_PLACE_ID</code> / <code>NEXT_PUBLIC_GOOGLE_PLACE_ID</code></li>
+  <li><code>NEXT_PUBLIC_SERVICE_MODE</code> = <code>home</code> | <code>clinic</code> | <code>both</code></li>
+  <li><code>NEXT_PUBLIC_CLINIC_NOTICE</code> — override notice board copy</li>
+  <li><code>NEXT_PUBLIC_ENABLE_DEMO_PORTALS</code> — must be <code>false</code> in production</li>
+  <li><code>NEXT_PUBLIC_RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code></li>
+</ul>
+
+<p><strong>GitHub Actions (reminders):</strong> repo variable <code>APP_URL</code>, secret <code>CRON_SECRET</code>.</p>
+
+<!-- ========== 9 ========== -->
+<h2>9. Deploy, migrations &amp; smoke tests</h2>
+
+<h3>9.1 Deploy commands</h3>
+<pre>npx vercel login
+npx vercel env pull          # optional: sync env locally
+npx vercel --prod</pre>
+
+<h3>9.2 Supabase Auth URL config</h3>
+<ul>
+  <li><strong>Site URL:</strong> production URL</li>
+  <li><strong>Redirect URLs:</strong>
+    <ul>
+      <li><code>http://localhost:3000/**</code></li>
+      <li><code>http://localhost:3000/auth/callback</code></li>
+      <li><code>https://YOUR_DOMAIN/**</code></li>
+      <li><code>https://YOUR_DOMAIN/auth/callback</code></li>
+    </ul>
+  </li>
+</ul>
+<p>With <code>onboarding@resend.dev</code>, email only arrives at your Resend account address. Verify a domain for real patient inboxes.</p>
+
+<h3>9.3 Apply migrations</h3>
+<p>In Supabase SQL Editor, run <code>001</code> → <code>005</code> in order. Then set at least one <code>profiles.role</code> to <code>staff</code> / <code>admin</code> / <code>doctor</code>.</p>
+
+<h3>9.4 Smoke test checklist</h3>
+<ul>
+  <li><code>/</code> — hero, reviews, footer, scroll reveals</li>
+  <li><code>/book</code> — create appointment → row in <code>appointments</code></li>
+  <li><code>/login</code> — no demo portal shortcuts in production</li>
+  <li><code>/staff</code> — confirm booking after staff login</li>
+  <li><code>/api/health</code> — <code>checks.supabase: true</code></li>
+  <li>Write-a-review link opens Google</li>
+</ul>
+
+<!-- ========== 10 ========== -->
+<div class="page-break"></div>
+<h2>10. How to extend (recipes)</h2>
+
+<h3>10.1 New public marketing page</h3>
+<ol>
+  <li>Add <code>src/app/(site)/&lt;slug&gt;/page.tsx</code> (inherits SiteShell).</li>
+  <li>Link from <code>Header.tsx</code> / <code>Footer.tsx</code> if needed.</li>
+  <li>Optionally add to <code>src/app/sitemap.ts</code>.</li>
+</ol>
+
+<h3>10.2 New portal page</h3>
+<ol>
+  <li>Add <code>src/app/&lt;portal&gt;/&lt;slug&gt;/page.tsx</code>.</li>
+  <li>Add nav item in that portal’s <code>layout.tsx</code>.</li>
+  <li>Middleware + <code>requirePortalAccess</code> already cover the prefix.</li>
+  <li>Put UI in <code>src/components/&lt;domain&gt;/</code>.</li>
+</ol>
+
+<h3>10.3 New API route</h3>
+<ol>
+  <li>Add <code>src/app/api/&lt;path&gt;/route.ts</code> exporting handlers.</li>
+  <li>Gate with <code>requireApiRoles</code> when privileged.</li>
+  <li>Use <code>createAdminClient()</code> for service-role writes.</li>
+  <li>Return early if <code>!isSupabaseConfigured()</code> when DB is required.</li>
+  <li>Cron-style: check <code>Authorization: Bearer ${CRON_SECRET}</code>.</li>
+</ol>
+
+<h3>10.4 New database table</h3>
+<ol>
+  <li>Create <code>supabase/migrations/006_….sql</code>: table, indexes, <code>enable row level security</code>, policies (follow <code>001</code> patterns with <code>current_role()</code> / <code>auth.uid()</code>).</li>
+  <li>Apply in Supabase SQL Editor.</li>
+  <li>Extend <code>src/types/database.ts</code>.</li>
+  <li>Access via admin client in APIs and/or cookie client under RLS.</li>
+</ol>
+
+<h3>10.5 Full feature checklist</h3>
+<ol>
+  <li>Page under portal or site + nav entry</li>
+  <li>Component under <code>src/components/…</code></li>
+  <li>API under <code>src/app/api/…</code> with role check</li>
+  <li>Migration + RLS if new persistence</li>
+  <li>Optional email/WhatsApp in <code>lib/email.ts</code> / <code>lib/whatsapp.ts</code></li>
+  <li>Optional demo path only if you still support no-Supabase mode</li>
+</ol>
+
+<!-- ========== 11 ========== -->
+<h2>11. Operational notes</h2>
+
+<ul>
+  <li><strong>Clinic learns about bookings</strong> via Resend email + Staff portal. WhatsApp alerts are not automatic without Cloud API; UI uses <code>wa.me</code> links.</li>
+  <li><strong>Catalog performance:</strong> prefer <code>getCachedCatalog()</code>; avoid N+1 client waterfalls.</li>
+  <li><strong>Service mode:</strong> <code>NEXT_PUBLIC_SERVICE_MODE</code> drives book CTA + notice (<code>home</code> | <code>clinic</code> | <code>both</code>).</li>
+  <li><strong>Doctor photos:</strong> upload via admin/API → Storage bucket <code>doctor-photos</code> → <code>doctors.photo_url</code>.</li>
+  <li><strong>Zip for another machine:</strong>
+    <pre>cd /path/to/parent
+zip -r avance-backup.zip avance -x "avance/node_modules/*" -x "avance/.next/*"</pre>
+    Then <code>npm install</code>, recreate <code>.env.local</code> (or <code>npx vercel env pull</code>).
+  </li>
+  <li><strong>Next.js note:</strong> This project’s Next version may differ from older tutorials. Prefer patterns already in the repo and notes in <code>AGENTS.md</code> / <code>node_modules/next/dist/docs/</code>.</li>
+</ul>
+
+<h3>Mental model while coding</h3>
+<ul>
+  <li>UI in <code>components/</code> · thin routes in <code>app/</code></li>
+  <li>Clinic copy/config in <code>clinic.ts</code>, not scattered strings</li>
+  <li>Never put service-role key in client code</li>
+  <li>Schema changes always ship with a migration file</li>
+  <li>Prefer small, focused changes; redeploy after env or migration changes</li>
+</ul>
+
+<hr style="margin-top:28px;border:none;border-top:1px solid #ddd5e8;" />
+<p class="meta" style="margin-top:12px;">
+  Avance Physiotherapy — Architecture Guide · Keep this with the repo or print for offline reference.<br />
+  Primary paths: <code>src/</code>, <code>supabase/migrations/</code>, <code>DEPLOY.md</code>, <code>.env.example</code>
+</p>
+
+</body>
+</html>
